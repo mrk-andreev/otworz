@@ -1,0 +1,30 @@
+[package]
+name = "otworz-editor"
+description = "Headless editor model: selections, commands, viewport, background jobs, policies"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+memchr = "2"
+otworz-search = { path = "../otworz-search" }
+otworz-storage = { path = "../otworz-storage" }
+otworz-syntax = { path = "../otworz-syntax" }
+otworz-text = { path = "../otworz-text" }
+# The caret must not stop inside a character such as an emoji made of several code points.
+unicode-segmentation = "1"
+
+[dev-dependencies]
+otworz-testkit = { path = "../otworz-testkit" }
+proptest = "1"
+
+# Engine benchmarks, run through `cargo xtask bench` (docs/benchmarks.md).
+[[bench]]
+name = "engine"
+harness = false

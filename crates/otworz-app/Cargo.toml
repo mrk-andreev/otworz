@@ -1,0 +1,82 @@
+[package]
+name = "otworz-app"
+description = "Otworz desktop application (GPUI front end)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Wakes the UI when a background thread has something new; GPUI already uses it.
+futures = "0.3"
+gpui = "=0.3.0"
+# font-kit: without it GPUI on macOS draws NO text and only logs a warning. Checked by
+# `cargo xtask check-deps`. x11, wayland: Linux window backends, off by default.
+# runtime_shaders: compile Metal shaders at startup, so that building does not need
+# Xcode's Metal toolchain.
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+memchr = "2"
+otworz-editor = { path = "../otworz-editor" }
+otworz-storage = { path = "../otworz-storage" }
+
+# The user's ID, to check who owns the single-instance directory (ADR-0014). GPUI and
+# std's own dependencies use it already.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
+# The named pipe for single instance, with an access list for the current user
+# (ADR-0014), and the console of the shell that started the GUI executable (D-2).
+# GPUI's dependencies use this version already.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+
+# Whether the user wants less motion, which GPUI does not look up, and the icon in the
+# Dock (ADR-0023). GPUI uses these crates already, in these versions.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAccessibility", "NSApplication", "NSImage", "NSResponder", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSData"] }
+
+# The type of a window icon on X11 (ADR-0023). GPUI uses this crate already; nothing is
+# decoded, so no formats are needed.
+[target.'cfg(target_os = "linux")'.dependencies]
+image = { version = "0.25", default-features = false }
+
+# Puts the icon into the executable on Windows (ADR-0023). GPUI builds it already, for its
+# own manifest.
+[build-dependencies]
+embed-resource = "3"
+
+# Off-screen UI tests with real text, on macOS (Metal) and Linux (wgpu, which runs on a
+# software Vulkan such as lavapipe where there is no GPU). GPUI 0.3 has no off-screen
+# renderer for Windows.
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["test-support"] }
+# Reads screenshot baselines (docs/testing.md §4.4). GPUI uses this crate already, with
+# PNG on.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_platform_apple = { version = "=0.3.0", features = ["font-kit"] }
+
+# The text system of GPUI on Linux. GPUI's Linux platform uses it already.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = "=0.3.0"
+
+[[bin]]
+name = "otworz"
+path = "src/main.rs"

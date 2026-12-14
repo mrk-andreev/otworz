@@ -1,0 +1,165 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: otworz-macos-arm64.tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: otworz-macos-x86_64.tar.gz
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: otworz-linux-x86_64.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: otworz-windows-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm file
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve release version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          echo "OTWORZ_VERSION=${VERSION}" >> "$GITHUB_ENV"
+      - name: Build release binary
+        run: cargo build --release --locked -p otworz-app --target ${{ matrix.target }}
+
+      - name: Package macOS bundle
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist/Otworz.app/Contents/MacOS dist/Otworz.app/Contents/Resources
+          cp target/${{ matrix.target }}/release/otworz dist/Otworz.app/Contents/MacOS/otworz
+          cp crates/otworz-app/icons/otworz.icns dist/Otworz.app/Contents/Resources/otworz.icns
+          cp packaging/macos/Info.plist dist/Otworz.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
+          tar -czf dist/${{ matrix.asset }} -C dist Otworz.app
+
+      - name: Package Linux archive, .deb, .rpm, and AppImage
+        if: runner.os == 'Linux'
+        run: |
+          VERSION="${OTWORZ_VERSION}"
+          RPM_VERSION="${VERSION//-/\~}"
+
+          # 1. Tarball
+          mkdir -p dist/otworz
+          cp target/${{ matrix.target }}/release/otworz dist/otworz/otworz
+          cp packaging/linux/otworz.desktop dist/otworz/otworz.desktop
+          cp LICENSE README.md dist/otworz/ 2>/dev/null || true
+          tar -czf dist/${{ matrix.asset }} -C dist otworz
+
+          # 2. Debian / Ubuntu (.deb)
+          DEB_ROOT="dist/deb"
+          mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share/applications" "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps"
+          cp target/${{ matrix.target }}/release/otworz "$DEB_ROOT/usr/bin/otworz"
+          chmod 755 "$DEB_ROOT/usr/bin/otworz"
+          cp packaging/linux/otworz.desktop "$DEB_ROOT/usr/share/applications/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps/otworz.png"
+          cat > "$DEB_ROOT/DEBIAN/control" <<EOF
+          Package: otworz
+          Version: ${VERSION}
+          Section: editors
+          Priority: optional
+          Architecture: amd64
+          Depends: libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libvulkan1
+          Maintainer: Otworz Contributors
+          Description: Fast desktop text editor for files of any size
+          EOF
+          dpkg-deb --build "$DEB_ROOT" "dist/otworz_${VERSION}_amd64.deb"
+
+          # 3. Fedora / RHEL / openSUSE (.rpm)
+          RPM_TOP="$PWD/dist/rpmbuild"
+          mkdir -p "$RPM_TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cp target/${{ matrix.target }}/release/otworz "$RPM_TOP/SOURCES/otworz"
+          cp packaging/linux/otworz.desktop "$RPM_TOP/SOURCES/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$RPM_TOP/SOURCES/otworz.png"
+          rpmbuild -bb \
+            --define "_topdir $RPM_TOP" \
+            --define "version ${RPM_VERSION}" \
+            packaging/linux/otworz.spec
+          cp "$RPM_TOP"/RPMS/x86_64/*.rpm dist/
+
+          # 4. Universal AppImage
+          APPDIR="dist/Otworz.AppDir"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+          cp target/${{ matrix.target }}/release/otworz "$APPDIR/usr/bin/otworz"
+          chmod 755 "$APPDIR/usr/bin/otworz"
+          cp packaging/linux/otworz.desktop "$APPDIR/otworz.desktop"
+          cp packaging/linux/otworz.desktop "$APPDIR/usr/share/applications/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$APPDIR/otworz.png"
+          cp crates/otworz-app/icons/otworz-512.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/otworz.png"
+          printf '#!/bin/sh\nexec "$(dirname "$0")/usr/bin/otworz" "$@"\n' > "$APPDIR/AppRun"
+          chmod 755 "$APPDIR/AppRun"
+          curl -fsSL -o dist/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x dist/appimagetool
+          ARCH=x86_64 dist/appimagetool --appimage-extract-and-run "$APPDIR" "dist/Otworz-${VERSION}-x86_64.AppImage"
+
+      - name: Package Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/otworz | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/otworz.exe dist/otworz/otworz.exe
+          Copy-Item packaging/windows/otworz-assoc.reg dist/otworz/otworz-assoc.reg
+          Compress-Archive -Path dist/otworz/* -DestinationPath dist/${{ matrix.asset }}
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+
+  publish:
+    name: publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256 checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

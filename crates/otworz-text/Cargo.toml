@@ -1,0 +1,20 @@
+[package]
+name = "otworz-text"
+description = "Document model: page cache, persistent piece tree, add log, sparse line index, undo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+memchr = "2"
+otworz-storage = { path = "../otworz-storage" }
+
+[dev-dependencies]
+otworz-testkit = { path = "../otworz-testkit" }
+proptest = "1"

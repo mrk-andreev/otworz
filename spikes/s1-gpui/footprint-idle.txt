@@ -1,0 +1,49 @@
+======================================================================
+s1-gpui [51200]: 64-bit    Footprint: 60 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  30 MB        0 B          0 B         12    IOSurface
+  12 MB        0 B       512 KB         15    Malloc Small
+4096 KB        0 B          0 B         32    Owned physical footprint (unmapped)
+3248 KB        0 B      2288 KB         28    IOAccelerator (graphics)
+1810 KB        0 B          0 B        999    __DATA_DIRTY
+1606 KB        0 B          0 B       1015    __DATA
+1216 KB        0 B        64 MB         27    Owned physical footprint (unmapped) (graphics)
+1104 KB        0 B          0 B         12    Malloc Metadata
+ 673 KB        0 B          0 B          1    page table
+ 623 KB        0 B          0 B        535    __AUTH
+ 608 KB        0 B          0 B          5    CoreUI Image Data
+ 528 KB        0 B          0 B          1    CG Image
+ 448 KB        0 B          0 B       1061    __DATA_CONST
+ 432 KB        0 B          0 B         26    Untagged
+ 384 KB        0 B        32 KB         14    Stack
+ 288 KB        0 B          0 B          1    Malloc Tiny
+ 198 KB        0 B          0 B       2700    unused dyld shared cache area
+ 128 KB        0 B          0 B          1    Accelerate Framework
+ 128 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          5    CoreGraphics
+  64 KB        0 B          0 B          2    IOAccelerator
+  64 KB        0 B          0 B          7    CoreAnimation
+  64 KB        0 B          0 B          7    IOKit
+  48 KB        0 B          0 B          1    Activity Tracing
+  36 KB        0 B          0 B          1    __OBJC_RW
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    Malloc Nano
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    Foundation
+    0 B      13 MB          0 B         30    mapped file
+    0 B    2768 KB          0 B       1149    __TEXT
+    0 B      80 KB          0 B          4    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1054    __AUTH_CONST
+    ---        ---          ---        ---    ---
+  60 MB      16 MB        67 MB       8758    TOTAL
+
+Auxiliary data:
+    phys_footprint: 60 MB
+    phys_footprint_peak: 158 MB
+

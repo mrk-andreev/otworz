@@ -1,0 +1,33 @@
+Windows Registry Editor Version 5.00
+
+; Registers Otworz in the per-user Windows "Open with" menu (FR-OPEN-2).
+; Update the executable path if otworz.exe is installed elsewhere.
+
+[HKEY_CURRENT_USER\Software\Classes\Applications\otworz.exe]
+"FriendlyAppName"="Otworz"
+
+[HKEY_CURRENT_USER\Software\Classes\Applications\otworz.exe\shell\open\command]
+@="\"%LOCALAPPDATA%\\Programs\\Otworz\\otworz.exe\" \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\Applications\otworz.exe\SupportedTypes]
+".txt"=""
+".log"=""
+".md"=""
+".json"=""
+".yaml"=""
+".yml"=""
+".toml"=""
+".xml"=""
+".csv"=""
+".rs"=""
+".py"=""
+".js"=""
+".ts"=""
+".c"=""
+".h"=""
+".cpp"=""
+".go"=""
+".java"=""
+".sh"=""
+".ini"=""
+".conf"=""

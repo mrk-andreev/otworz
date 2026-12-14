@@ -1,0 +1,18 @@
+[package]
+name = "otworz-testkit"
+description = "Test-only support: reference model, generators, simulated storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+otworz-storage = { path = "../otworz-storage" }
+# The seed of every property test (`proptest_config`). The crates that use testkit
+# depend on proptest already, for their tests.
+proptest = "1"

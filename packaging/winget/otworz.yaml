@@ -1,0 +1,20 @@
+# Winget portable package manifest template (M7, decision D-6).
+PackageIdentifier: Otworz.Otworz
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Otworz Contributors
+PackageName: Otworz
+PackageUrl: https://github.com/mrk-andreev/otworz
+License: MIT
+ShortDescription: Fast desktop text editor for files of any size
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: otworz.exe
+        PortableCommandAlias: otworz
+    InstallerUrl: https://github.com/mrk-andreev/otworz/releases/download/v0.1.0/otworz-windows-x86_64.zip
+    InstallerSha256: REPLACE_WITH_WINDOWS_X64_SHA256
+ManifestType: singleton
+ManifestVersion: 1.6.0

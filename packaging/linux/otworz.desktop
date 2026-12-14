@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Otworz
+GenericName=Text Editor
+Comment=Fast desktop text editor for files of any size
+Exec=otworz %F
+Icon=otworz
+Terminal=false
+Categories=Utility;TextEditor;Development;
+StartupNotify=true
+StartupWMClass=otworz
+MimeType=text/plain;text/x-c;text/x-c++src;text/x-chdr;text/x-java;text/x-python;text/x-rust;text/x-go;text/x-shellscript;text/javascript;text/typescript;text/css;text/html;text/markdown;text/csv;text/x-log;application/json;application/xml;application/x-yaml;application/toml;

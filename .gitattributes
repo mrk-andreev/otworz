@@ -1,0 +1,24 @@
+# Text files are stored and checked out with LF on every system, whatever the local
+# core.autocrlf says. Git finds out by itself which files are text.
+* text=auto eol=lf
+
+# Pictures are binary, whatever their bytes look like: no line-ending conversion, no
+# text diffs, no merges. Raw pixels (*.rgba) have no header with a NUL byte, so Git could
+# take one for text and change its CR LF bytes, which are pixels.
+*.png  binary
+*.ico  binary
+*.icns binary
+*.rgba binary
+
+# Windows command scripts do not work reliably with LF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Show the enclosing function or heading in diffs.
+*.rs   diff=rust
+*.md   diff=markdown
+*.py   diff=python
+*.html diff=html
+
+# Generated: GitHub folds these in pull requests and leaves them out of the statistics.
+Cargo.lock linguist-generated

@@ -1,0 +1,6 @@
+# Pinned stable toolchain. GPUI has no MSRV and tracks the latest stable release
+# (docs/adr/0002-rust.md), so raise this together with GPUI upgrades.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

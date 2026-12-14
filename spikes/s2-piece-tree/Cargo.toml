@@ -1,0 +1,20 @@
+# Spike S2: piece tree and page cache (docs/roadmap.md). Own workspace.
+[workspace]
+
+[package]
+name = "s2-piece-tree"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+memchr = "2"
+
+[dev-dependencies]
+proptest = "1"
+
+[profile.release]
+debug = "line-tables-only"
+
+[profile.test]
+opt-level = 1

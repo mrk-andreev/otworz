@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+# Spikes are throw-away prototypes with their own workspaces (docs/roadmap.md M1).
+exclude = ["spikes"]
+default-members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/mrk-andreev/otworz"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny" # platform code opts in per item with #[allow(unsafe_code)] and a SAFETY comment
+unused_must_use = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "warn"
+unwrap_used = "warn" # no unwrap on I/O or user data (CLAUDE.md); allowed in tests via clippy.toml
+expect_used = "warn"
