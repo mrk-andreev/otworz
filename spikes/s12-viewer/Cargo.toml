@@ -1,0 +1,32 @@
+# Spike S12: throw-away file viewer joining S1 (GPUI window) and S2 (piece tree,
+# page cache). Own workspace; not production code.
+[workspace]
+
+[package]
+name = "s12-viewer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = "=0.3.0"
+# See spikes/s1-gpui: Xcode's metallib tool is missing here, so shaders compile at startup.
+# font-kit: without it GPUI on macOS silently renders NO text (NoopTextSystem).
+# x11, wayland: the Linux window backends; off by default in gpui_platform.
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit", "x11", "wayland"] }
+s2-piece-tree = { path = "../s2-piece-tree" }
+memchr = "2"
+futures = "0.3"
+
+[dev-dependencies]
+proptest = "1"
+# Off-screen rendering for UI tests and screenshots.
+gpui = { version = "=0.3.0", features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["test-support", "runtime_shaders"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# Real text shaping on test threads; MacPlatform itself needs the main thread.
+gpui_platform_apple = { version = "=0.3.0", features = ["font-kit"] }
+
+[profile.release]
+debug = "line-tables-only"

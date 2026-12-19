@@ -1,0 +1,19 @@
+# Maintainer: Otworz Contributors
+# AUR binary package template (otworz-bin).
+pkgname=otworz-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Fast desktop text editor for files of any size"
+arch=('x86_64')
+url="https://github.com/mrk-andreev/otworz"
+license=('MIT')
+depends=('fontconfig' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libxcb' 'vulkan-icd-loader')
+provides=('otworz')
+conflicts=('otworz')
+source=("https://github.com/mrk-andreev/otworz/releases/download/v${pkgver}/otworz-linux-x86_64.tar.gz")
+sha256sums=('REPLACE_WITH_LINUX_X86_64_SHA256')
+
+package() {
+    install -Dm755 "${srcdir}/otworz/otworz" "${pkgdir}/usr/bin/otworz"
+    install -Dm644 "${srcdir}/otworz/otworz.desktop" "${pkgdir}/usr/share/applications/otworz.desktop"
+}

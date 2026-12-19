@@ -1,0 +1,21 @@
+[package]
+name = "otworz-storage"
+description = "Storage abstraction: positional reads, file identity, atomic and in-place saves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] } # free space (ADR-0016)
+
+# Free space on Windows (ADR-0016). GPUI's dependencies use this version already.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

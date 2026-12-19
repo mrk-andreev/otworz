@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 420f4215b60c17bc952ca07608313975d237b9876626a86b61bd8bf1d3efb595 # shrinks to original = [], ops = [Insert { at: 0.0, bytes: [97] }, Delete { at: 0.0, len: 1 }]
+cc 990529d0bdf3149802cc335811349e7dee746df34f4bbbc43a3a227920a38bf2 # shrinks to original = [], ops = [Insert { at: 0.0, bytes: [97] }, Delete { at: 0.0, len: 1 }]
+cc b61a1a50d06f1bb8a7a34ade0aa4a9231a1fb3e3138e0ce774a950a36bba9a1d # shrinks to original = [], ops = [Insert { at: 0.0, bytes: [97] }, Insert { at: 0.0, bytes: [97] }, Insert { at: 0.9845490678063817, bytes: [98] }, Insert { at: 0.0, bytes: [97] }]
+cc 4d9040c010908fd5572cfbbda7b676ec286651788906cce207e967b37f0805e7 # shrinks to original = [], ops = [Insert { at: 0.0, bytes: [97, 97] }, Insert { at: 0.0, bytes: [97, 97, 97] }, Insert { at: 0.0, bytes: [97, 97, 97] }, Insert { at: 0.0, bytes: [97, 97, 97, 97, 97, 97, 97] }, Insert { at: 0.7897728181268135, bytes: [97] }, Insert { at: 0.8050561232193968, bytes: [98] }, Insert { at: 0.0, bytes: [97] }]

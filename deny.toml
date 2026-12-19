@@ -1,0 +1,69 @@
+# cargo-deny configuration: licences, advisories, banned crates, sources.
+# Policy: requirements.md §6 (permissive licences only) and ADR-0008 (no async runtime).
+
+[graph]
+all-features = true
+# Release targets only (requirements.md NFR-PORT-1). GPUI's web backend pulls tokio
+# through wasm-bindgen-futures; it is never part of a desktop build.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# The allow-list is policy, not inventory: licences may be unused for now.
+unused-allowed-license = "allow"
+# Permissive licences only. Adding a licence (especially any copyleft one) needs an ADR.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+]
+
+# Exceptions are per crate, with a reason. Spike S1 (2026-12-13).
+exceptions = [
+    # Build-time tool run by gpui_platform_apple's build script; not shipped.
+    { crate = "cbindgen", allow = ["MPL-2.0"] },
+    # Text rendering (zed-font-kit); shipped, unmodified (ADR-0015).
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "dwrote", allow = ["MPL-2.0"] },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    { crate = "tokio", reason = "no async runtime anywhere (ADR-0008)" },
+    { crate = "async-std", reason = "no async runtime anywhere (ADR-0008)" },
+    # GPUI's Linux platform layer uses smol internally; our crates must not.
+    { crate = "smol", reason = "no async runtime in Otworz crates (ADR-0008)", wrappers = ["gpui_platform_linux"] },
+    { crate = "tree-sitter", reason = "highlighting uses hand-written lexers (ADR-0013)" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# GPUI's README asks applications to patch some transitive crates from
+# zed-industries forks; allow-list them here when spike S1 adds GPUI.
+allow-git = []

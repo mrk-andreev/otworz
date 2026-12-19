@@ -1,0 +1,2 @@
+// The icon of the executable and of its windows: GPUI loads icon resource 1.
+1 ICON "otworz.ico"

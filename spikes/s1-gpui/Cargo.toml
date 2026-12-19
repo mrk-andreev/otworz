@@ -1,0 +1,25 @@
+# Spike S1: GPUI viability (docs/roadmap.md). Throw-away code, own workspace.
+[workspace]
+
+[package]
+name = "s1-gpui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui = "=0.3.0"
+# runtime_shaders: Xcode's `metallib` tool is not installed on this machine, so shaders
+# are compiled at startup. This makes measured startup an upper bound.
+# font-kit: without it GPUI on macOS silently renders NO text (NoopTextSystem).
+# x11, wayland: the Linux window backends; off by default in gpui_platform.
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit", "x11", "wayland"] }
+libc = "0.2"
+
+[profile.release]
+debug = "line-tables-only"
+
+[dev-dependencies]
+unicode-segmentation = "1"
+log = "0.4"
+anyhow = "1"
