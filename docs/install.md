@@ -19,7 +19,7 @@ Release archives are published on [GitHub Releases](https://github.com/mrk-andre
 
 ## Linux
 
-Release binaries are built on Ubuntu 22.04 (`glibc 2.35`) so they run across Ubuntu 22.04+, Debian 12+, Fedora 38+, RHEL/Rocky/Alma 9+, openSUSE, and Arch.
+Release binaries are built on Rocky Linux 9 (`glibc 2.34`) so they run across Ubuntu 22.04+, Debian 12+, Fedora 38+, RHEL/Rocky/Alma 9+, openSUSE, and Arch.
 
 ### Debian / Ubuntu / Mint / Pop!_OS (`.deb`)
 ```sh

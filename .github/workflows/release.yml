@@ -46,10 +46,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm file
+          # The binary is built in a container (below), so only packaging tools are needed here.
+          sudo apt-get install -y rpm file
           # For packaging/verify/linux.sh.
           sudo apt-get install -y rpm2cpio cpio desktop-file-utils
       - uses: Swatinem/rust-cache@v2
+        with:
+          # The Linux build moved from Ubuntu into Rocky Linux 9: keep build-script
+          # output that names Ubuntu's library paths out of its target directory.
+          key: ${{ runner.os == 'Linux' && 'rhel9' || '' }}
       - name: Resolve release version
         shell: bash
         run: |
@@ -60,7 +65,21 @@ jobs:
           fi
           echo "OTWORZ_VERSION=${VERSION}" >> "$GITHUB_ENV"
       - name: Build release binary
+        if: runner.os != 'Linux'
         run: cargo build --release --locked -p otworz-app --target ${{ matrix.target }}
+      # On the oldest glibc docs/install.md promises (RHEL 9, 2.34), with the toolchain
+      # installed above. Why is in packaging/linux/build-rhel9.sh.
+      - name: Build release binary (Rocky Linux 9)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            -v "$HOME/.cargo:/cargo" -v "$HOME/.rustup:/rustup" \
+            -e CARGO_HOME=/cargo -e RUSTUP_HOME=/rustup \
+            -e PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
+            -e CARGO_TERM_COLOR -e CARGO_INCREMENTAL \
+            rockylinux/rockylinux:9 \
+            packaging/linux/build-rhel9.sh ${{ matrix.target }} "$(id -u):$(id -g)"
 
       - name: Package macOS bundle
         if: runner.os == 'macOS'
