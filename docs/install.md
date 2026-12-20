@@ -11,7 +11,7 @@ Release archives are published on [GitHub Releases](https://github.com/mrk-andre
    ```sh
    ln -sf /Applications/Otworz.app/Contents/MacOS/otworz /usr/local/bin/otworz
    ```
-3. **Gatekeeper workaround:** If macOS reports that Otworz cannot be opened or is damaged because it is unsigned, remove the quarantine attribute:
+3. **Gatekeeper workaround:** The app is signed ad hoc, not by an identified developer. On first launch macOS says it cannot verify Otworz: open **System Settings › Privacy & Security** and click **Open Anyway**. Or remove the quarantine attribute, which is also the only fix for v0.0.1, whose bundle macOS reports as "damaged":
    ```sh
    xattr -dr com.apple.quarantine /Applications/Otworz.app
    ```
