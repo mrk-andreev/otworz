@@ -11,6 +11,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Link the C runtime into otworz.exe: VCRUNTIME140.dll comes with the Visual C++
+  # Redistributable, not with Windows, so clean installs could not start it.
+  # Applies only to builds for this target. packaging/verify/windows.ps1 checks it.
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
 
 jobs:
   build:
@@ -21,9 +25,11 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
+            arch: arm64
             asset: otworz-macos-arm64.tar.gz
           - os: macos-15-intel
             target: x86_64-apple-darwin
+            arch: x86_64
             asset: otworz-macos-x86_64.tar.gz
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
@@ -41,6 +47,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev rpm file
+          # For packaging/verify/linux.sh.
+          sudo apt-get install -y rpm2cpio cpio desktop-file-utils
       - uses: Swatinem/rust-cache@v2
       - name: Resolve release version
         shell: bash
@@ -63,6 +71,12 @@ jobs:
           cp packaging/macos/Info.plist dist/Otworz.app/Contents/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
+          # The linker signs the arm64 binary ad hoc, but that signature does not cover
+          # the bundle's Info.plist and resources, and a downloaded (quarantined) app
+          # with such a signature is reported as "damaged". Sign the whole bundle ad hoc
+          # so Gatekeeper treats it as an unidentified developer's app instead.
+          codesign --force --sign - dist/Otworz.app
+          codesign --verify --strict --verbose=2 dist/Otworz.app
           tar -czf dist/${{ matrix.asset }} -C dist Otworz.app
 
       - name: Package Linux archive, .deb, .rpm, and AppImage
@@ -75,7 +89,7 @@ jobs:
           mkdir -p dist/otworz
           cp target/${{ matrix.target }}/release/otworz dist/otworz/otworz
           cp packaging/linux/otworz.desktop dist/otworz/otworz.desktop
-          cp LICENSE README.md dist/otworz/ 2>/dev/null || true
+          cp LICENSE README.md dist/otworz/
           tar -czf dist/${{ matrix.asset }} -C dist otworz
 
           # 2. Debian / Ubuntu (.deb)
@@ -143,10 +157,63 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
+          if-no-files-found: error
+
+      # After the upload, so that the packages of a failed check can be downloaded
+      # and inspected. publish needs every check to pass.
+      - name: Verify macOS bundle
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: packaging/verify/macos.sh "dist/${{ matrix.asset }}" "${OTWORZ_VERSION}" ${{ matrix.arch }}
+      - name: Verify Linux packages
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: packaging/verify/linux.sh dist "${OTWORZ_VERSION}"
+      - name: Verify Windows archive
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./packaging/verify/windows.ps1 -Archive "dist/${{ matrix.asset }}" -Version $env:OTWORZ_VERSION
+
+  # Installs the Linux packages on the oldest distributions docs/install.md names,
+  # and on openSUSE, with each one's package manager, as users would.
+  install-linux:
+    name: install (${{ matrix.image }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - debian:12
+          - fedora:38
+          - rockylinux/rockylinux:9
+          - opensuse/leap:15.6
+          - opensuse/tumbleweed
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/verify
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: dist
+      - name: Install and run
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          bash packaging/verify/linux-install.sh dist "${VERSION}"
 
   publish:
     name: publish GitHub Release
-    needs: build
+    needs: [build, install-linux]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -154,10 +221,28 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Check the set of assets
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          RPM_VERSION="${VERSION//-/\~}"
+          expected=(
+            "Otworz-${VERSION}-x86_64.AppImage"
+            "otworz-${RPM_VERSION}-1.x86_64.rpm"
+            otworz-linux-x86_64.tar.gz
+            otworz-macos-arm64.tar.gz
+            otworz-macos-x86_64.tar.gz
+            otworz-windows-x86_64.zip
+            "otworz_${VERSION}_amd64.deb"
+          )
+          if ! diff <(find artifacts -mindepth 1 -printf '%P\n' | sort) <(printf '%s\n' "${expected[@]}" | sort); then
+            echo "::error title=Release assets::the downloaded assets (<) differ from the expected ones (>)"
+            exit 1
+          fi
       - name: Generate SHA256 checksums
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

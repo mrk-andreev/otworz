@@ -4,11 +4,11 @@ Release:        1%{?dist}
 Summary:        Fast desktop text editor for files of any size
 License:        MIT
 URL:            https://github.com/mrk-andreev/otworz
-Requires:       fontconfig
-Requires:       libxkbcommon
-Requires:       libxkbcommon-x11
-Requires:       libxcb
-Requires:       vulkan-loader
+# rpmbuild derives the linked libraries (libxcb.so.1()(64bit) and so on) from the
+# binary, in names every rpm distribution provides. Vulkan is loaded with dlopen,
+# so it is declared by the library it provides, not by a package name: Fedora and
+# RHEL call the package vulkan-loader, openSUSE libvulkan1.
+Requires:       libvulkan.so.1()(64bit)
 
 %description
 Otworz is a fast, open-source, cross-platform desktop text editor built in Rust
