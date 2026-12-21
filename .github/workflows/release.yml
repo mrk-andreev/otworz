@@ -15,6 +15,9 @@ env:
   # Redistributable, not with Windows, so clean installs could not start it.
   # Applies only to builds for this target. packaging/verify/windows.ps1 checks it.
   CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+  # The .deb's runtime dependencies. The build runner installs them too, because
+  # packaging/verify/linux.sh runs the binary there.
+  LINUX_DEB_DEPENDS: libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libvulkan1
 
 jobs:
   build:
@@ -46,10 +49,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          # The binary is built in a container (below), so only packaging tools are needed here.
+          # The binary is built in a container (below), so no -dev packages are needed here.
           sudo apt-get install -y rpm file
-          # For packaging/verify/linux.sh.
-          sudo apt-get install -y rpm2cpio cpio desktop-file-utils
+          # For packaging/verify/linux.sh, which also runs the binary: the build in the
+          # container left the runner without the libraries it loads at startup.
+          sudo apt-get install -y rpm2cpio cpio desktop-file-utils ${LINUX_DEB_DEPENDS//,/}
       - uses: Swatinem/rust-cache@v2
         with:
           # The Linux build moved from Ubuntu into Rocky Linux 9: keep build-script
@@ -77,7 +81,7 @@ jobs:
             -v "$HOME/.cargo:/cargo" -v "$HOME/.rustup:/rustup" \
             -e CARGO_HOME=/cargo -e RUSTUP_HOME=/rustup \
             -e PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
-            -e CARGO_TERM_COLOR -e CARGO_INCREMENTAL \
+            -e CARGO_TERM_COLOR -e CARGO_INCREMENTAL -e OTWORZ_VERSION \
             rockylinux/rockylinux:9 \
             packaging/linux/build-rhel9.sh ${{ matrix.target }} "$(id -u):$(id -g)"
 
@@ -124,7 +128,7 @@ jobs:
           Section: editors
           Priority: optional
           Architecture: amd64
-          Depends: libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libvulkan1
+          Depends: ${LINUX_DEB_DEPENDS}
           Maintainer: Otworz Contributors
           Description: Fast desktop text editor for files of any size
           EOF
