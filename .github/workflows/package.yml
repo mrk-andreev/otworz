@@ -1,0 +1,244 @@
+name: package
+
+# Builds, packages and verifies the release assets for every platform, and installs
+# the Linux packages on clean distributions. It publishes nothing: release.yml calls
+# it on a tag and then publishes, and ci.yml calls it so that a pull request cannot
+# merge with packaging that a release would find broken.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Link the C runtime into otworz.exe: VCRUNTIME140.dll comes with the Visual C++
+  # Redistributable, not with Windows, so clean installs could not start it.
+  # Applies only to builds for this target. packaging/verify/windows.ps1 checks it.
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+  # The .deb's runtime dependencies. The build runner installs them too, because
+  # packaging/verify/linux.sh runs the binary there.
+  LINUX_DEB_DEPENDS: libfontconfig1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libvulkan1
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            arch: arm64
+            asset: otworz-macos-arm64.tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x86_64
+            asset: otworz-macos-x86_64.tar.gz
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: otworz-linux-x86_64.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: otworz-windows-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # The binary is built in a container (below), so no -dev packages are needed here.
+          sudo apt-get install -y rpm file
+          # For packaging/verify/linux.sh, which also runs the binary: the build in the
+          # container left the runner without the libraries it loads at startup.
+          sudo apt-get install -y rpm2cpio cpio desktop-file-utils ${LINUX_DEB_DEPENDS//,/}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # The Linux build moved from Ubuntu into Rocky Linux 9: keep build-script
+          # output that names Ubuntu's library paths out of its target directory.
+          key: ${{ runner.os == 'Linux' && 'rhel9' || '' }}
+      - name: Resolve release version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          echo "OTWORZ_VERSION=${VERSION}" >> "$GITHUB_ENV"
+      - name: Build release binary
+        if: runner.os != 'Linux'
+        run: cargo build --release --locked -p otworz-app --target ${{ matrix.target }}
+      # On the oldest glibc docs/install.md promises (RHEL 9, 2.34), with the toolchain
+      # installed above. Why is in packaging/linux/build-rhel9.sh.
+      - name: Build release binary (Rocky Linux 9)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            -v "$HOME/.cargo:/cargo" -v "$HOME/.rustup:/rustup" \
+            -e CARGO_HOME=/cargo -e RUSTUP_HOME=/rustup \
+            -e PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
+            -e CARGO_TERM_COLOR -e CARGO_INCREMENTAL -e OTWORZ_VERSION \
+            rockylinux/rockylinux:9 \
+            packaging/linux/build-rhel9.sh ${{ matrix.target }} "$(id -u):$(id -g)"
+
+      - name: Package macOS bundle
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist/Otworz.app/Contents/MacOS dist/Otworz.app/Contents/Resources
+          cp target/${{ matrix.target }}/release/otworz dist/Otworz.app/Contents/MacOS/otworz
+          cp crates/otworz-app/icons/otworz.icns dist/Otworz.app/Contents/Resources/otworz.icns
+          cp packaging/macos/Info.plist dist/Otworz.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${OTWORZ_VERSION}" dist/Otworz.app/Contents/Info.plist
+          # The linker signs the arm64 binary ad hoc, but that signature does not cover
+          # the bundle's Info.plist and resources, and a downloaded (quarantined) app
+          # with such a signature is reported as "damaged". Sign the whole bundle ad hoc
+          # so Gatekeeper treats it as an unidentified developer's app instead.
+          codesign --force --sign - dist/Otworz.app
+          codesign --verify --strict --verbose=2 dist/Otworz.app
+          tar -czf dist/${{ matrix.asset }} -C dist Otworz.app
+
+      - name: Package Linux archive, .deb, .rpm, and AppImage
+        if: runner.os == 'Linux'
+        run: |
+          VERSION="${OTWORZ_VERSION}"
+          RPM_VERSION="${VERSION//-/\~}"
+
+          # 1. Tarball
+          mkdir -p dist/otworz
+          cp target/${{ matrix.target }}/release/otworz dist/otworz/otworz
+          cp packaging/linux/otworz.desktop dist/otworz/otworz.desktop
+          cp LICENSE README.md dist/otworz/
+          tar -czf dist/${{ matrix.asset }} -C dist otworz
+
+          # 2. Debian / Ubuntu (.deb)
+          DEB_ROOT="dist/deb"
+          mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share/applications" "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps"
+          cp target/${{ matrix.target }}/release/otworz "$DEB_ROOT/usr/bin/otworz"
+          chmod 755 "$DEB_ROOT/usr/bin/otworz"
+          cp packaging/linux/otworz.desktop "$DEB_ROOT/usr/share/applications/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps/otworz.png"
+          cat > "$DEB_ROOT/DEBIAN/control" <<EOF
+          Package: otworz
+          Version: ${VERSION}
+          Section: editors
+          Priority: optional
+          Architecture: amd64
+          Depends: ${LINUX_DEB_DEPENDS}
+          Maintainer: Otworz Contributors
+          Description: Fast desktop text editor for files of any size
+          EOF
+          dpkg-deb --build "$DEB_ROOT" "dist/otworz_${VERSION}_amd64.deb"
+
+          # 3. Fedora / RHEL / openSUSE (.rpm)
+          RPM_TOP="$PWD/dist/rpmbuild"
+          mkdir -p "$RPM_TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cp target/${{ matrix.target }}/release/otworz "$RPM_TOP/SOURCES/otworz"
+          cp packaging/linux/otworz.desktop "$RPM_TOP/SOURCES/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$RPM_TOP/SOURCES/otworz.png"
+          rpmbuild -bb \
+            --define "_topdir $RPM_TOP" \
+            --define "version ${RPM_VERSION}" \
+            packaging/linux/otworz.spec
+          cp "$RPM_TOP"/RPMS/x86_64/*.rpm dist/
+
+          # 4. Universal AppImage
+          APPDIR="dist/Otworz.AppDir"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+          cp target/${{ matrix.target }}/release/otworz "$APPDIR/usr/bin/otworz"
+          chmod 755 "$APPDIR/usr/bin/otworz"
+          cp packaging/linux/otworz.desktop "$APPDIR/otworz.desktop"
+          cp packaging/linux/otworz.desktop "$APPDIR/usr/share/applications/otworz.desktop"
+          cp crates/otworz-app/icons/otworz-512.png "$APPDIR/otworz.png"
+          cp crates/otworz-app/icons/otworz-512.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/otworz.png"
+          printf '#!/bin/sh\nexec "$(dirname "$0")/usr/bin/otworz" "$@"\n' > "$APPDIR/AppRun"
+          chmod 755 "$APPDIR/AppRun"
+          curl -fsSL -o dist/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x dist/appimagetool
+          ARCH=x86_64 dist/appimagetool --appimage-extract-and-run "$APPDIR" "dist/Otworz-${VERSION}-x86_64.AppImage"
+
+      - name: Package Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/otworz | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/otworz.exe dist/otworz/otworz.exe
+          Copy-Item packaging/windows/otworz-assoc.reg dist/otworz/otworz-assoc.reg
+          Compress-Archive -Path dist/otworz/* -DestinationPath dist/${{ matrix.asset }}
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+          if-no-files-found: error
+          # Passes the packages to install-linux and to release.yml's publish job, and
+          # keeps them for inspection when a check fails. The GitHub Release holds the
+          # published copies, and pull requests now build them too.
+          retention-days: 7
+
+      # After the upload, so that the packages of a failed check can be downloaded
+      # and inspected. publish needs every check to pass.
+      - name: Verify macOS bundle
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: packaging/verify/macos.sh "dist/${{ matrix.asset }}" "${OTWORZ_VERSION}" ${{ matrix.arch }}
+      - name: Verify Linux packages
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: packaging/verify/linux.sh dist "${OTWORZ_VERSION}"
+      - name: Verify Windows archive
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./packaging/verify/windows.ps1 -Archive "dist/${{ matrix.asset }}" -Version $env:OTWORZ_VERSION
+
+  # Installs the Linux packages on the oldest distributions docs/install.md names,
+  # and on openSUSE, with each one's package manager, as users would.
+  install-linux:
+    name: install (${{ matrix.image }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - debian:12
+          - fedora:38
+          - rockylinux/rockylinux:9
+          - opensuse/leap:15.6
+          - opensuse/tumbleweed
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      # The Leap image has no tar, which actions/checkout unpacks the repository with.
+      - name: Install tar (openSUSE)
+        if: startsWith(matrix.image, 'opensuse/')
+        run: zypper --non-interactive install tar gzip
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/verify
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: dist
+      - name: Install and run
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0"
+          fi
+          bash packaging/verify/linux-install.sh dist "${VERSION}"

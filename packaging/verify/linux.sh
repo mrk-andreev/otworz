@@ -8,7 +8,9 @@
 # Needs dpkg-deb, rpm, rpm2cpio, cpio, objdump and desktop-file-validate.
 set -euo pipefail
 
-dist=$1 version=$2
+version=$2
+# Absolute, because the rpm and AppImage checks run from inside the work directory.
+dist=$(cd "$1" && pwd)
 # The oldest glibc among the distributions docs/install.md promises: RHEL 9 and its
 # rebuilds ship 2.34. Change both together.
 glibc_floor=${GLIBC_FLOOR:-2.34}
