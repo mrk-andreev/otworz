@@ -6,7 +6,9 @@
 # Usage: packaging/verify/linux-install.sh DIST_DIR VERSION
 set -euo pipefail
 
-dist=$1 version=$2
+version=$2
+# Absolute, because apt takes "dist/x.deb" for a package name, not a file.
+dist=$(cd "$1" && pwd)
 fail() { echo "::error title=Linux install ($(. /etc/os-release && echo "$PRETTY_NAME"))::$*" >&2; exit 1; }
 step() { echo "--- $*"; }
 

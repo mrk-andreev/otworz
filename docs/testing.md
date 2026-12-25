@@ -322,7 +322,9 @@ See [benchmarks.md](benchmarks.md). The summary for CI:
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push | fmt, clippy (`-D warnings`), `cargo deny`, `xtask check-deps`, nextest on macOS, Linux and Windows, short property and simulation tests, headless UI tests, instruction-count benches, memory-budget tests |
+| `ci.yml` | PR, push | fmt, clippy (`-D warnings`), `cargo deny`, `xtask check-deps`, nextest on macOS, Linux and Windows, short property and simulation tests, headless UI tests, instruction-count benches, memory-budget tests; calls `package.yml` |
+| `package.yml` | Called by `ci.yml` and `release.yml` | Release build and packages for every platform, `packaging/verify/*` checks, Linux package installs on clean distributions. Publishes nothing |
+| `release.yml` | `v*` tag | Calls `package.yml`, then publishes the GitHub Release |
 | `visual.yml` | PR (macOS, Linux), nightly (all) | Screenshot tests |
 | `fs-matrix.yml` | Nightly; PRs touching `otworz-storage` or save code | §7.1 matrix |
 | `fuzz.yml` | Nightly | Each fuzz target for N minutes; corpus artifact |

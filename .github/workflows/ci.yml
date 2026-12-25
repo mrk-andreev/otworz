@@ -67,3 +67,8 @@ jobs:
           name: ui-traces-${{ matrix.os }}
           path: target/ui-traces/
           if-no-files-found: ignore
+
+  # The release build, packaging and package checks, without publishing: a pull
+  # request that would break the next release fails here instead of on the tag.
+  package:
+    uses: ./.github/workflows/package.yml
